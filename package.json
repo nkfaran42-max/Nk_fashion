@@ -1,0 +1,10 @@
+{
+  "name": "nk-fashions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NK FASHIONS \u2014 Interactive Wooden Hanger Clothing Store",
+  "scripts": {
+    "dev": "npx --yes serve .",
+    "start": "npx --yes serve ."
+  }
+}
