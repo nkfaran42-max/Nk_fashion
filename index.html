@@ -344,6 +344,7 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { scrollbar-width: none; }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body class="bg-white text-ink selection:bg-ink selection:text-white">
 
@@ -372,11 +373,6 @@
 
       <!-- Actions -->
       <div class="flex items-center gap-2 sm:gap-3">
-        <button id="openAdminBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-[11px] uppercase tracking-[0.16em] font-medium border border-hairline hover:border-ink hover:bg-ink hover:text-white transition-all rounded-full">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v18M3 12h18" stroke-linecap="round"/></svg>
-          <span class="hidden sm:inline">Manage</span>
-        </button>
-
         <button id="openCartBtn" type="button" class="inline-flex items-center gap-2 px-3.5 py-2 text-[11px] uppercase tracking-[0.16em] font-medium bg-ink text-white hover:bg-ink/85 transition-all rounded-full">
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
           <span>Cart</span>
@@ -398,7 +394,6 @@
       <a href="#explore-collection" class="mobile-nav-link block py-1.5 hover:text-muted">Gallery</a>
       <a href="#about" class="mobile-nav-link block py-1.5 hover:text-muted">About Us</a>
       <a href="#contact" class="mobile-nav-link block py-1.5 hover:text-muted">Contact</a>
-      <button id="mobileManageBtn" type="button" class="block w-full text-left py-1.5 text-brass">Manage Products →</button>
     </div>
   </header>
 
@@ -540,7 +535,7 @@
         <a href="#new-arrivals" class="hover:text-ink transition-colors">New Arrivals</a>
         <a href="#explore-collection" class="hover:text-ink transition-colors">Collection</a>
         <a href="#about" class="hover:text-ink transition-colors">About</a>
-        <button id="footerManageBtn" type="button" class="hover:text-ink transition-colors uppercase tracking-[0.2em]">Manage Store</button>
+        <button id="footerManageBtn" type="button" class="hover:text-ink transition-colors uppercase tracking-[0.2em]">Admin Login</button>
       </div>
     </div>
   </footer>
@@ -885,27 +880,98 @@
     <div id="adminBackdrop" class="absolute inset-0 bg-ink/60 backdrop-blur-sm backdrop-fade"></div>
     <div class="relative bg-white w-full max-w-5xl max-h-[92vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col panel-slide-up">
       <!-- Header -->
-      <div class="px-6 py-4 border-b border-hairline flex items-center justify-between bg-white shrink-0">
+      <div class="px-6 py-4 border-b border-hairline flex items-center justify-between gap-3 bg-white shrink-0">
         <div>
           <span class="text-[10px] uppercase tracking-[0.3em] text-brass font-medium">Store Admin</span>
-          <h3 class="font-display text-2xl sm:text-3xl font-medium">Manage Products</h3>
+          <h3 id="adminModalTitle" class="font-display text-2xl sm:text-3xl font-medium">Admin Portal</h3>
         </div>
-        <button id="closeAdminBtn" type="button" aria-label="Close dashboard" class="w-9 h-9 rounded-full border border-hairline hover:border-ink hover:bg-ink hover:text-white flex items-center justify-center transition-all">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/></svg>
-        </button>
+        <div class="flex items-center gap-2">
+          <button id="adminLogoutBtn" type="button" class="hidden px-3.5 py-2 rounded-full border border-hairline hover:border-red-400 hover:text-red-600 text-[10px] uppercase tracking-[0.18em] font-medium transition-colors">Sign Out</button>
+          <button id="closeAdminBtn" type="button" aria-label="Close dashboard" class="w-9 h-9 rounded-full border border-hairline hover:border-ink hover:bg-ink hover:text-white flex items-center justify-center transition-all">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/></svg>
+          </button>
+        </div>
       </div>
 
+      <!-- Auth Gate (Single-Slot Setup OR Locked Login) -->
+      <div id="adminAuthGate" class="flex-1 overflow-y-auto thin-scroll p-6 sm:p-10 flex items-center justify-center">
+        <div class="w-full max-w-md space-y-6">
+          <div id="adminAuthLoading" class="text-center py-8 text-xs uppercase tracking-[0.22em] text-muted">
+            Checking admin access…
+          </div>
+
+          <!-- Single-Slot Admin Creation (Visible ONLY when no admin exists yet) -->
+          <form id="adminSignupForm" class="hidden space-y-4">
+            <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+              <strong>One-Time Admin Setup:</strong> Create the single owner account for NK FASHIONS. Once created, admin sign-up is permanently locked and nobody else can register.
+            </div>
+            <div>
+              <label for="asEmail" class="block text-[11px] uppercase tracking-[0.18em] text-muted mb-1.5">Admin Email *</label>
+              <input id="asEmail" type="email" required placeholder="owner@nkfashions.com" class="w-full px-4 py-2.5 text-sm border border-hairline rounded-lg focus:border-ink" />
+            </div>
+            <div>
+              <label for="asPassword" class="block text-[11px] uppercase tracking-[0.18em] text-muted mb-1.5">Password (min 6 characters) *</label>
+              <input id="asPassword" type="password" required minlength="6" placeholder="••••••••" class="w-full px-4 py-2.5 text-sm border border-hairline rounded-lg focus:border-ink" />
+            </div>
+            <div>
+              <label for="asPasswordConfirm" class="block text-[11px] uppercase tracking-[0.18em] text-muted mb-1.5">Confirm Password *</label>
+              <input id="asPasswordConfirm" type="password" required minlength="6" placeholder="••••••••" class="w-full px-4 py-2.5 text-sm border border-hairline rounded-lg focus:border-ink" />
+            </div>
+            <p id="adminSignupError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+            <p id="adminSignupSuccess" class="hidden text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2"></p>
+            <button id="adminSignupSubmit" type="submit" class="w-full py-3 bg-ink text-white text-xs uppercase tracking-[0.22em] font-medium rounded-full hover:bg-ink/85 transition-colors">
+              Create Admin Account (1 Slot)
+            </button>
+          </form>
+
+          <!-- Admin Login Form (Shown permanently once the 1 admin slot is claimed) -->
+          <form id="adminLoginForm" class="hidden space-y-4">
+            <div class="p-3.5 rounded-xl bg-stone-50 border border-hairline text-xs text-muted flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-ink shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span>Admin registration is <strong>permanently locked</strong>. Sign in with your owner credentials.</span>
+            </div>
+            <div>
+              <label for="alEmail" class="block text-[11px] uppercase tracking-[0.18em] text-muted mb-1.5">Admin Email *</label>
+              <input id="alEmail" type="email" required placeholder="owner@nkfashions.com" class="w-full px-4 py-2.5 text-sm border border-hairline rounded-lg focus:border-ink" />
+            </div>
+            <div>
+              <label for="alPassword" class="block text-[11px] uppercase tracking-[0.18em] text-muted mb-1.5">Password *</label>
+              <input id="alPassword" type="password" required placeholder="••••••••" class="w-full px-4 py-2.5 text-sm border border-hairline rounded-lg focus:border-ink" />
+            </div>
+            <p id="adminLoginError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></p>
+            <button id="adminLoginSubmit" type="submit" class="w-full py-3 bg-ink text-white text-xs uppercase tracking-[0.22em] font-medium rounded-full hover:bg-ink/85 transition-colors">
+              Sign In to Admin Panel
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Authenticated Dashboard Wrapper -->
+      <div id="adminDashboardWrap" class="hidden flex-1 flex flex-col overflow-hidden">
       <!-- Tabs -->
       <div class="px-6 border-b border-hairline flex items-center gap-6 overflow-x-auto no-scrollbar bg-stonebg/50 shrink-0 text-[11px] uppercase tracking-[0.2em] font-medium">
-        <button type="button" data-admin-tab="products" class="admin-tab py-3.5 border-b-2 border-ink text-ink whitespace-nowrap">Inventory (<span id="adminProdCount">0</span>)</button>
+        <button type="button" data-admin-tab="bookings" class="admin-tab py-3.5 border-b-2 border-ink text-ink whitespace-nowrap">Bookings (<span id="adminBookingsCount">0</span>)</button>
+        <button type="button" data-admin-tab="products" class="admin-tab py-3.5 border-b-2 border-transparent text-muted hover:text-ink whitespace-nowrap">Inventory (<span id="adminProdCount">0</span>)</button>
         <button type="button" data-admin-tab="form" class="admin-tab py-3.5 border-b-2 border-transparent text-muted hover:text-ink whitespace-nowrap" id="adminFormTabBtn">+ Add Product</button>
         <button type="button" data-admin-tab="settings" class="admin-tab py-3.5 border-b-2 border-transparent text-muted hover:text-ink whitespace-nowrap">Store Settings</button>
       </div>
 
       <!-- Body -->
       <div class="flex-1 overflow-y-auto thin-scroll p-6">
+        <!-- Tab 0: Bookings / Orders -->
+        <div id="adminTabBookings" class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
+            <div>
+              <p class="text-xs text-muted">All customer orders submitted on the website appear here.</p>
+              <p id="adminBookingsSummary" class="text-[11px] uppercase tracking-[0.16em] text-ink font-medium mt-1"></p>
+            </div>
+            <button id="refreshBookingsBtn" type="button" class="px-4 py-2 border border-hairline hover:border-ink text-[11px] uppercase tracking-[0.18em] rounded-full transition-colors self-start sm:self-auto">↻ Refresh</button>
+          </div>
+          <div id="adminBookingsList" class="space-y-3"></div>
+        </div>
+
         <!-- Tab 1: Product Inventory List -->
-        <div id="adminTabProducts" class="space-y-4">
+        <div id="adminTabProducts" class="hidden space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
             <p class="text-xs text-muted">Toggle <strong>On Hanger</strong> to immediately feature or remove garments from the New Arrivals wooden hanger rack.</p>
             <button id="adminNewProductQuickBtn" type="button" class="px-4 py-2 bg-ink text-white text-[11px] uppercase tracking-[0.18em] rounded-full hover:bg-ink/85 transition-colors self-start sm:self-auto">+ Add New Piece</button>
@@ -1026,11 +1092,19 @@
             <label for="setLocation" class="block text-[11px] uppercase tracking-[0.18em] text-muted mb-1.5">Store Location</label>
             <input id="setLocation" type="text" class="w-full px-4 py-2.5 text-sm border border-hairline rounded-lg focus:border-ink" />
           </div>
+          <div class="p-3.5 rounded-xl border border-hairline bg-stone-50 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-[10px] uppercase tracking-[0.2em] text-muted">Cloud Backend (Supabase)</p>
+              <p id="sbStatusText" class="text-xs font-medium text-ink mt-0.5">Connecting...</p>
+            </div>
+            <span id="sbStatusDot" class="w-2.5 h-2.5 rounded-full bg-amber-400 shrink-0"></span>
+          </div>
           <div class="flex items-center gap-3 pt-2">
             <button id="saveSettingsBtn" type="button" class="px-7 py-2.5 bg-ink text-white text-[11px] uppercase tracking-[0.2em] rounded-full hover:bg-ink/85 transition-colors">Save Settings</button>
             <button id="resetDemoBtn" type="button" class="px-5 py-2.5 border border-red-300 text-red-700 text-[11px] uppercase tracking-[0.18em] rounded-full hover:bg-red-50 transition-colors">Reset Demo Data</button>
           </div>
         </div>
+      </div>
       </div>
     </div>
   </div>
@@ -1061,7 +1135,165 @@
       products: 'nk_fashions_products_v1',
       cart: 'nk_fashions_cart_v1',
       settings: 'nk_fashions_settings_v1',
+      bookings: 'nk_fashions_bookings_v1',
     };
+
+    /* Supabase Cloud Backend Configuration */
+    const SUPABASE_URL = 'https://agroiucchxiwjhaatlyx.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_8l444wZtAN-lDKUupbFrlA_3mtgr1_y';
+    const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+    let supabaseReady = false;
+
+    function setSbStatus(text, colorClass) {
+      const el = document.getElementById('sbStatusText');
+      const dot = document.getElementById('sbStatusDot');
+      if (el) el.textContent = text;
+      if (dot) dot.className = `w-2.5 h-2.5 rounded-full shrink-0 ${colorClass}`;
+    }
+
+    function productToRow(p) {
+      return {
+        id: String(p.id),
+        name: p.name,
+        price: Number(p.price),
+        category: p.category,
+        description: p.description || '',
+        fabric: p.fabric || 'Premium Cotton',
+        fit: p.fit || 'Regular Fit',
+        sizes: Array.isArray(p.sizes) ? p.sizes : ['S', 'M', 'L', 'XL'],
+        is_new_arrival: !!p.isNewArrival,
+        images: p.images || {},
+        created_at: Number(p.createdAt || Date.now()),
+      };
+    }
+
+    function rowToProduct(r) {
+      return {
+        id: String(r.id),
+        name: r.name,
+        price: Number(r.price),
+        category: r.category,
+        description: r.description || '',
+        fabric: r.fabric || 'Premium Cotton',
+        fit: r.fit || 'Regular Fit',
+        sizes: Array.isArray(r.sizes) ? r.sizes : ['S', 'M', 'L', 'XL'],
+        isNewArrival: !!r.is_new_arrival,
+        images: r.images || {},
+        createdAt: Number(r.created_at || Date.now()),
+      };
+    }
+
+    async function syncProductUpsert(p) {
+      if (!supabaseClient) return false;
+      try {
+        const { error } = await supabaseClient.from('products').upsert(productToRow(p), { onConflict: 'id' });
+        if (error) throw error;
+        supabaseReady = true;
+        setSbStatus('Connected · Synced', 'bg-emerald-500');
+        return true;
+      } catch (err) {
+        console.warn('Supabase upsert product failed:', err);
+        setSbStatus('Local Mode (sync error)', 'bg-amber-400');
+        return false;
+      }
+    }
+
+    async function syncProductDelete(id) {
+      if (!supabaseClient) return false;
+      try {
+        const { error } = await supabaseClient.from('products').delete().eq('id', String(id));
+        if (error) throw error;
+        supabaseReady = true;
+        setSbStatus('Connected · Synced', 'bg-emerald-500');
+        return true;
+      } catch (err) {
+        console.warn('Supabase delete product failed:', err);
+        setSbStatus('Local Mode (sync error)', 'bg-amber-400');
+        return false;
+      }
+    }
+
+    async function syncSettingsUpsert(s) {
+      if (!supabaseClient) return false;
+      try {
+        const { error } = await supabaseClient.from('store_settings').upsert({
+          id: 'main',
+          brand_name: s.brandName || 'NK FASHIONS',
+          whatsapp_number: s.whatsappNumber || '919800000000',
+          location: s.location || 'Hubballi, Karnataka, India',
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'id' });
+        if (error) throw error;
+        supabaseReady = true;
+        setSbStatus('Connected · Synced', 'bg-emerald-500');
+        return true;
+      } catch (err) {
+        console.warn('Supabase upsert settings failed:', err);
+        setSbStatus('Local Mode (sync error)', 'bg-amber-400');
+        return false;
+      }
+    }
+
+    async function initSupabaseSync() {
+      if (!supabaseClient) {
+        setSbStatus('Offline · Local Storage Only', 'bg-amber-400');
+        return;
+      }
+      try {
+        const { data: prodRows, error: prodErr } = await supabaseClient
+          .from('products')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (prodErr) throw prodErr;
+
+        if (Array.isArray(prodRows) && prodRows.length > 0) {
+          state.products = prodRows.map(rowToProduct);
+          writeStore(STORAGE_KEYS.products, state.products);
+        } else {
+          // Seed initial products once into empty Supabase table
+          const seedRows = state.products.map(productToRow);
+          if (seedRows.length > 0) {
+            const { error: seedErr } = await supabaseClient.from('products').upsert(seedRows, { onConflict: 'id' });
+            if (seedErr) console.warn('Supabase seed products error:', seedErr);
+          }
+        }
+
+        const { data: setRow, error: setErr } = await supabaseClient
+          .from('store_settings')
+          .select('*')
+          .eq('id', 'main')
+          .maybeSingle();
+
+        if (setErr) throw setErr;
+
+        if (setRow) {
+          state.settings = {
+            ...state.settings,
+            brandName: setRow.brand_name || state.settings.brandName,
+            whatsappNumber: setRow.whatsapp_number || state.settings.whatsappNumber,
+            location: setRow.location || state.settings.location,
+          };
+          writeStore(STORAGE_KEYS.settings, state.settings);
+        } else {
+          await syncSettingsUpsert(state.settings);
+        }
+
+        supabaseReady = true;
+        setSbStatus('Connected · Live Sync Active', 'bg-emerald-500');
+        applySettingsUI();
+        renderHangerRack();
+        renderCategoryFilters();
+        renderGallery();
+        renderAdminProducts();
+        renderCartUI();
+      } catch (err) {
+        console.warn('Supabase init failed (using localStorage fallback):', err);
+        setSbStatus('Setup Pending · Using Local Mode', 'bg-amber-400');
+      }
+    }
 
     const FREE_SHIPPING_THRESHOLD = 2499;
 
@@ -1168,6 +1400,9 @@
     const state = {
       products: readStore(STORAGE_KEYS.products, null) || structuredCloneSafe(DEFAULT_PRODUCTS),
       cart: readStore(STORAGE_KEYS.cart, []),
+      bookings: readStore(STORAGE_KEYS.bookings, []),
+      adminOwnerEmail: null,
+      adminSessionUser: null,
       settings: { ...DEFAULT_SETTINGS, ...(readStore(STORAGE_KEYS.settings, {}) || {}) },
       activeCategory: 'All',
       searchQuery: '',
@@ -1996,11 +2231,36 @@ Please confirm availability & delivery details.`;
     document.getElementById('checkoutForm').addEventListener('submit', (e) => {
       e.preventDefault();
       const { items, total } = getCartTotals();
-      const orderId = 'FF-' + Math.floor(100000 + Math.random() * 900000);
+      const orderId = 'NK-' + Math.floor(100000 + Math.random() * 900000);
       const name = document.getElementById('coName').value.trim();
       const phone = document.getElementById('coPhone').value.trim();
       const address = document.getElementById('coAddress').value.trim();
       const payment = document.querySelector('input[name="payMethod"]:checked')?.value || 'UPI / Online';
+
+      const bookingRecord = {
+        id: orderId,
+        customer_name: name,
+        customer_phone: phone,
+        customer_address: address,
+        payment_method: payment,
+        items: items.map(it => ({
+          productId: it.productId,
+          name: it.product.name,
+          size: it.size,
+          qty: it.qty,
+          price: it.product.price,
+        })),
+        total_amount: Number(total),
+        status: 'Pending',
+        created_at: Date.now(),
+      };
+      state.bookings.unshift(bookingRecord);
+      writeStore(STORAGE_KEYS.bookings, state.bookings);
+      if (supabaseClient) {
+        supabaseClient.from('bookings').insert(bookingRecord).then(({ error }) => {
+          if (error) console.warn('Supabase booking insert failed:', error);
+        });
+      }
 
       const waLines = items.map(it => `• ${it.product.name} (${it.size}) × ${it.qty}`).join('\n');
       const waMsg = `Order Confirmation ${orderId}\nCustomer: ${name}\nPhone: ${phone}\nPayment: ${payment}\nAddress: ${address}\n\n${waLines}\nTotal: ${fmtINR(total)}`;
@@ -2021,14 +2281,87 @@ Please confirm availability & delivery details.`;
     /* ============================================================
        6. PRODUCT MANAGEMENT DASHBOARD
        ============================================================ */
-    function openAdmin(tab = 'products') {
+    async function checkAdminGate(requestedTab = 'bookings') {
+      const authGate = document.getElementById('adminAuthGate');
+      const dashWrap = document.getElementById('adminDashboardWrap');
+      const loadingEl = document.getElementById('adminAuthLoading');
+      const signupForm = document.getElementById('adminSignupForm');
+      const loginForm = document.getElementById('adminLoginForm');
+      const logoutBtn = document.getElementById('adminLogoutBtn');
+      const modalTitle = document.getElementById('adminModalTitle');
+
+      authGate.classList.remove('hidden');
+      dashWrap.classList.add('hidden');
+      loadingEl.classList.remove('hidden');
+      signupForm.classList.add('hidden');
+      loginForm.classList.add('hidden');
+      logoutBtn.classList.add('hidden');
+      modalTitle.textContent = 'Admin Portal';
+
+      if (!supabaseClient) {
+        loadingEl.textContent = 'Supabase connection unavailable. Check internet and try again.';
+        return;
+      }
+
+      try {
+        // 1. Check if the single admin slot is already claimed
+        const { data: ownerRow, error: ownerErr } = await supabaseClient
+          .from('admin_config')
+          .select('id, admin_email')
+          .eq('id', 'owner')
+          .maybeSingle();
+
+        if (ownerErr) throw ownerErr;
+        state.adminOwnerEmail = ownerRow ? ownerRow.admin_email : null;
+
+        // 2. Check existing signed-in session
+        const { data: sessionData } = await supabaseClient.auth.getSession();
+        const sessionUser = sessionData?.session?.user || null;
+        state.adminSessionUser = sessionUser;
+
+        loadingEl.classList.add('hidden');
+
+        if (!state.adminOwnerEmail) {
+          // Single slot is still open — show one-time Create Admin Account form
+          modalTitle.textContent = 'Admin Setup';
+          signupForm.classList.remove('hidden');
+          document.getElementById('adminSignupError').classList.add('hidden');
+          document.getElementById('adminSignupSuccess').classList.add('hidden');
+          return;
+        }
+
+        // Slot is permanently claimed: verify session matches owner email
+        if (sessionUser && sessionUser.email && sessionUser.email.toLowerCase() === state.adminOwnerEmail.toLowerCase()) {
+          authGate.classList.add('hidden');
+          dashWrap.classList.remove('hidden');
+          logoutBtn.classList.remove('hidden');
+          modalTitle.textContent = 'Admin Dashboard';
+          switchAdminTab(requestedTab);
+          renderAdminProducts();
+          await fetchAndRenderBookings();
+          document.getElementById('setBrand').value = state.settings.brandName;
+          document.getElementById('setWhatsapp').value = state.settings.whatsappNumber;
+          document.getElementById('setLocation').value = state.settings.location;
+        } else {
+          // Locked: show Login form only (Sign Up is permanently hidden)
+          if (sessionUser) {
+            await supabaseClient.auth.signOut();
+            state.adminSessionUser = null;
+          }
+          modalTitle.textContent = 'Admin Login';
+          loginForm.classList.remove('hidden');
+          document.getElementById('adminLoginError').classList.add('hidden');
+        }
+      } catch (err) {
+        console.warn('Admin gate error:', err);
+        loadingEl.innerHTML = 'Admin setup SQL pending in Supabase.<br><span class="normal-case tracking-normal text-[11px] block mt-2">Run the bookings &amp; admin_config SQL in Supabase SQL Editor first.</span>';
+      }
+    }
+
+    function openAdmin(tab = 'bookings') {
       document.getElementById('adminModal').classList.remove('hidden');
       document.body.classList.add('overflow-hidden');
-      switchAdminTab(tab);
-      renderAdminProducts();
-      document.getElementById('setBrand').value = state.settings.brandName;
-      document.getElementById('setWhatsapp').value = state.settings.whatsappNumber;
-      document.getElementById('setLocation').value = state.settings.location;
+      checkAdminGate(tab);
     }
 
     function closeAdmin() {
@@ -2041,10 +2374,257 @@ Please confirm availability & delivery details.`;
         const active = btn.dataset.adminTab === tab;
         btn.className = `admin-tab py-3.5 border-b-2 whitespace-nowrap transition-colors ${active ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'}`;
       });
+      document.getElementById('adminTabBookings').classList.toggle('hidden', tab !== 'bookings');
       document.getElementById('adminTabProducts').classList.toggle('hidden', tab !== 'products');
       document.getElementById('adminTabForm').classList.toggle('hidden', tab !== 'form');
       document.getElementById('adminTabSettings').classList.toggle('hidden', tab !== 'settings');
+      if (tab === 'bookings') renderAdminBookings();
     }
+
+    async function fetchAndRenderBookings() {
+      if (!supabaseClient) {
+        renderAdminBookings();
+        return;
+      }
+      try {
+        const { data, error } = await supabaseClient
+          .from('bookings')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        state.bookings = Array.isArray(data) ? data : [];
+        writeStore(STORAGE_KEYS.bookings, state.bookings);
+      } catch (err) {
+        console.warn('Supabase fetch bookings error:', err);
+      }
+      renderAdminBookings();
+    }
+
+    function formatBookingDate(ts) {
+      try {
+        return new Date(Number(ts)).toLocaleString('en-IN', {
+          day: '2-digit', month: 'short', year: 'numeric',
+          hour: '2-digit', minute: '2-digit'
+        });
+      } catch {
+        return '';
+      }
+    }
+
+    function renderAdminBookings() {
+      const list = state.bookings || [];
+      document.getElementById('adminBookingsCount').textContent = list.length;
+      const totalRevenue = list.filter(b => b.status !== 'Cancelled').reduce((sum, b) => sum + Number(b.total_amount || 0), 0);
+      const pendingCount = list.filter(b => (b.status || 'Pending') === 'Pending').length;
+      document.getElementById('adminBookingsSummary').textContent = list.length
+        ? `${list.length} Orders · ${pendingCount} Pending · Total Value: ${fmtINR(totalRevenue)}`
+        : 'No bookings received yet';
+
+      const wrap = document.getElementById('adminBookingsList');
+      if (!list.length) {
+        wrap.innerHTML = `<div class="p-8 text-center border border-dashed border-hairline rounded-xl text-sm text-muted">No customer bookings yet. When a visitor completes checkout, their order details will appear here automatically.</div>`;
+        return;
+      }
+
+      const statusOptions = ['Pending', 'Confirmed', 'Shipped', 'Delivered', 'Cancelled'];
+      const statusBadge = (st) => {
+        if (st === 'Confirmed') return 'bg-blue-50 text-blue-700 border-blue-200';
+        if (st === 'Shipped') return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        if (st === 'Delivered') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        if (st === 'Cancelled') return 'bg-red-50 text-red-700 border-red-200';
+        return 'bg-amber-50 text-amber-800 border-amber-200';
+      };
+
+      wrap.innerHTML = list.map(b => {
+        const items = Array.isArray(b.items) ? b.items : [];
+        const itemsHtml = items.map(it => `<li class="flex justify-between gap-2 text-xs text-ink/90"><span>${esc(it.name)} <span class="text-muted">(${esc(it.size)} × ${it.qty})</span></span><span class="font-medium">${fmtINR((it.price || 0) * (it.qty || 1))}</span></li>`).join('');
+        const custDigits = String(b.customer_phone || '').replace(/\D/g, '');
+        const waCust = custDigits ? (custDigits.length === 10 ? '91' + custDigits : custDigits) : '';
+        const waHref = waCust ? `https://wa.me/${waCust}?text=${encodeURIComponent(`Hi ${b.customer_name}, update for your NK FASHIONS order ${b.id} (${fmtINR(b.total_amount)}): Status is now ${b.status || 'Pending'}.`)}` : '#';
+
+        return `
+          <div class="p-4 border border-hairline rounded-xl bg-white space-y-3 hover:border-ink/40 transition-colors">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-xs font-semibold text-ink">${esc(b.id)}</span>
+                  <span class="px-2.5 py-0.5 text-[10px] uppercase tracking-[0.16em] rounded-full border ${statusBadge(b.status || 'Pending')}">${esc(b.status || 'Pending')}</span>
+                </div>
+                <p class="text-[11px] text-muted mt-1">${formatBookingDate(b.created_at)} · ${esc(b.payment_method || 'UPI / Online')}</p>
+              </div>
+              <p class="text-base font-semibold text-ink">${fmtINR(b.total_amount || 0)}</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-2 border-t border-hairline/70">
+              <div class="space-y-1">
+                <p class="text-[10px] uppercase tracking-[0.18em] text-muted">Customer</p>
+                <p class="font-medium text-ink">${esc(b.customer_name || '-')}</p>
+                <p><a href="tel:${esc(b.customer_phone || '')}" class="underline hover:text-ink text-muted">${esc(b.customer_phone || '-')}</a></p>
+                <p class="text-muted leading-relaxed">${esc(b.customer_address || '-')}</p>
+              </div>
+              <div class="space-y-1">
+                <p class="text-[10px] uppercase tracking-[0.18em] text-muted">Items Ordered</p>
+                <ul class="space-y-1">${itemsHtml || '<li class="text-muted">—</li>'}</ul>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-hairline/70">
+              <div class="flex items-center gap-2">
+                <label class="text-[10px] uppercase tracking-[0.18em] text-muted">Status:</label>
+                <select data-booking-status="${esc(b.id)}" class="px-3 py-1.5 text-xs border border-hairline rounded-lg bg-white focus:border-ink">
+                  ${statusOptions.map(st => `<option value="${st}" ${(b.status || 'Pending') === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+              </div>
+              <div class="flex items-center gap-2">
+                ${waCust ? `<a href="${waHref}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-full text-[10px] uppercase tracking-[0.16em] border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition-colors">WhatsApp</a>` : ''}
+                <button type="button" data-del-booking="${esc(b.id)}" class="px-3.5 py-1.5 rounded-full text-[10px] uppercase tracking-[0.16em] border border-red-200 text-red-600 hover:bg-red-50 transition-colors">Delete</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      wrap.querySelectorAll('[data-booking-status]').forEach(sel => {
+        sel.addEventListener('change', async () => {
+          const bid = sel.dataset.bookingStatus;
+          const newStatus = sel.value;
+          const found = state.bookings.find(x => x.id === bid);
+          if (found) found.status = newStatus;
+          writeStore(STORAGE_KEYS.bookings, state.bookings);
+          renderAdminBookings();
+          if (supabaseClient) {
+            const { error } = await supabaseClient.from('bookings').update({ status: newStatus }).eq('id', bid);
+            if (error) {
+              showToast('Could not update status in Supabase');
+              return;
+            }
+          }
+          showToast(`Order ${bid} marked ${newStatus}`);
+        });
+      });
+
+      wrap.querySelectorAll('[data-del-booking]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const bid = btn.dataset.delBooking;
+          state.bookings = state.bookings.filter(x => x.id !== bid);
+          writeStore(STORAGE_KEYS.bookings, state.bookings);
+          renderAdminBookings();
+          if (supabaseClient) {
+            await supabaseClient.from('bookings').delete().eq('id', bid);
+          }
+          showToast(`Order ${bid} removed`);
+        });
+      });
+    }
+
+    // One-time Admin Sign Up Handler (Single Slot!)
+    document.getElementById('adminSignupForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('adminSignupError');
+      const okEl = document.getElementById('adminSignupSuccess');
+      const btn = document.getElementById('adminSignupSubmit');
+      errEl.classList.add('hidden');
+      okEl.classList.add('hidden');
+
+      const email = document.getElementById('asEmail').value.trim().toLowerCase();
+      const password = document.getElementById('asPassword').value;
+      const confirm = document.getElementById('asPasswordConfirm').value;
+
+      if (password !== confirm) {
+        errEl.textContent = 'Passwords do not match.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Creating Admin Account…';
+
+      try {
+        // Re-check slot before signup
+        const { data: existing } = await supabaseClient
+          .from('admin_config')
+          .select('id')
+          .eq('id', 'owner')
+          .maybeSingle();
+        if (existing) {
+          throw new Error('Admin account already exists. Registration is permanently locked.');
+        }
+
+        const { data: suData, error: suErr } = await supabaseClient.auth.signUp({ email, password });
+        if (suErr) throw suErr;
+
+        // Claim the single locked slot
+        const { error: cfgErr } = await supabaseClient.from('admin_config').insert({
+          id: 'owner',
+          admin_email: email,
+          admin_uid: suData?.user?.id || null,
+        });
+        if (cfgErr) throw cfgErr;
+
+        state.adminOwnerEmail = email;
+        e.target.reset();
+
+        if (suData?.session) {
+          showToast('Admin account created & locked!');
+          await checkAdminGate('bookings');
+        } else {
+          okEl.textContent = 'Admin slot claimed! Check your email to confirm your account, then sign in.';
+          okEl.classList.remove('hidden');
+          setTimeout(() => checkAdminGate('bookings'), 2200);
+        }
+      } catch (err) {
+        errEl.textContent = err.message || 'Could not create admin account.';
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Create Admin Account (1 Slot)';
+      }
+    });
+
+    // Admin Login Handler
+    document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('adminLoginError');
+      const btn = document.getElementById('adminLoginSubmit');
+      errEl.classList.add('hidden');
+
+      const email = document.getElementById('alEmail').value.trim().toLowerCase();
+      const password = document.getElementById('alPassword').value;
+
+      btn.disabled = true;
+      btn.textContent = 'Signing in…';
+
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        if (state.adminOwnerEmail && data.user.email.toLowerCase() !== state.adminOwnerEmail.toLowerCase()) {
+          await supabaseClient.auth.signOut();
+          throw new Error('Unauthorized account. Only the registered admin can access this panel.');
+        }
+        e.target.reset();
+        showToast('Welcome back, Admin!');
+        await checkAdminGate('bookings');
+      } catch (err) {
+        errEl.textContent = err.message || 'Invalid email or password.';
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Sign In to Admin Panel';
+      }
+    });
+
+    // Admin Sign Out Handler
+    document.getElementById('adminLogoutBtn').addEventListener('click', async () => {
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      state.adminSessionUser = null;
+      showToast('Signed out of Admin Portal');
+      await checkAdminGate('bookings');
+    });
+
+    document.getElementById('refreshBookingsBtn').addEventListener('click', () => {
+      fetchAndRenderBookings();
+      showToast('Bookings refreshed');
+    });
 
     function renderAdminProducts() {
       document.getElementById('adminProdCount').textContent = state.products.length;
@@ -2077,6 +2657,7 @@ Please confirm availability & delivery details.`;
           if (!prod) return;
           prod.isNewArrival = !prod.isNewArrival;
           saveAndRefreshAll();
+          syncProductUpsert(prod);
           showToast(prod.isNewArrival ? `${prod.name} hung on New Arrivals` : `${prod.name} removed from rack`);
         });
       });
@@ -2181,9 +2762,13 @@ Please confirm availability & delivery details.`;
         },
       };
 
+      let syncedProd = payload;
       if (id) {
         const idx = state.products.findIndex(x => x.id === id);
-        if (idx !== -1) state.products[idx] = { ...state.products[idx], ...payload };
+        if (idx !== -1) {
+          state.products[idx] = { ...state.products[idx], ...payload };
+          syncedProd = state.products[idx];
+        }
         showToast(`Updated ${payload.name}`);
       } else {
         state.products.unshift(payload);
@@ -2191,6 +2776,7 @@ Please confirm availability & delivery details.`;
       }
 
       saveAndRefreshAll();
+      syncProductUpsert(syncedProd);
       resetProductForm();
       switchAdminTab('products');
     });
@@ -2208,10 +2794,12 @@ Please confirm availability & delivery details.`;
     });
     document.getElementById('confirmDeleteYesBtn').addEventListener('click', () => {
       if (state.pendingDeleteId) {
-        state.products = state.products.filter(x => x.id !== state.pendingDeleteId);
-        state.cart = state.cart.filter(c => c.productId !== state.pendingDeleteId);
+        const delId = state.pendingDeleteId;
+        state.products = state.products.filter(x => x.id !== delId);
+        state.cart = state.cart.filter(c => c.productId !== delId);
         writeStore(STORAGE_KEYS.cart, state.cart);
         saveAndRefreshAll();
+        syncProductDelete(delId);
         showToast('Garment deleted');
       }
       state.pendingDeleteId = null;
@@ -2224,6 +2812,7 @@ Please confirm availability & delivery details.`;
       state.settings.location = document.getElementById('setLocation').value.trim() || 'Hubballi, Karnataka, India';
       writeStore(STORAGE_KEYS.settings, state.settings);
       applySettingsUI();
+      syncSettingsUpsert(state.settings);
       showToast('Store settings saved');
     });
 
@@ -2235,6 +2824,17 @@ Please confirm availability & delivery details.`;
       writeStore(STORAGE_KEYS.settings, state.settings);
       saveAndRefreshAll();
       applySettingsUI();
+      if (supabaseClient) {
+        (async () => {
+          try {
+            await supabaseClient.from('products').delete().neq('id', '__never__');
+            await supabaseClient.from('products').upsert(state.products.map(productToRow), { onConflict: 'id' });
+            await syncSettingsUpsert(state.settings);
+          } catch (err) {
+            console.warn('Supabase reset error:', err);
+          }
+        })();
+      }
       showToast('Demo collection restored');
     });
 
@@ -2247,13 +2847,8 @@ Please confirm availability & delivery details.`;
       renderCartUI();
     }
 
-    /* Navigation & Modal Triggers */
-    document.getElementById('openAdminBtn').addEventListener('click', () => openAdmin('products'));
-    document.getElementById('footerManageBtn').addEventListener('click', () => openAdmin('products'));
-    document.getElementById('mobileManageBtn').addEventListener('click', () => {
-      toggleMobileMenu(false);
-      openAdmin('products');
-    });
+    /* Navigation & Modal Triggers (Admin entry is ONLY in the footer) */
+    document.getElementById('footerManageBtn').addEventListener('click', () => openAdmin('bookings'));
     document.getElementById('closeAdminBtn').addEventListener('click', closeAdmin);
     document.getElementById('adminBackdrop').addEventListener('click', closeAdmin);
     document.getElementById('adminNewProductQuickBtn').addEventListener('click', () => {
@@ -2308,6 +2903,7 @@ Please confirm availability & delivery details.`;
     renderCategoryFilters();
     renderGallery();
     renderCartUI();
+    initSupabaseSync();
   </script>
 </body>
 </html>
