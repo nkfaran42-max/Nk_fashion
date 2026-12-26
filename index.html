@@ -1142,7 +1142,13 @@
     const SUPABASE_URL = 'https://agroiucchxiwjhaatlyx.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_8l444wZtAN-lDKUupbFrlA_3mtgr1_y';
     const supabaseClient = (window.supabase && typeof window.supabase.createClient === 'function')
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
+        })
       : null;
     let supabaseReady = false;
 
@@ -2354,7 +2360,8 @@ Please confirm availability & delivery details.`;
         }
       } catch (err) {
         console.warn('Admin gate error:', err);
-        loadingEl.innerHTML = 'Admin setup SQL pending in Supabase.<br><span class="normal-case tracking-normal text-[11px] block mt-2">Run the bookings &amp; admin_config SQL in Supabase SQL Editor first.</span>';
+        const msg = esc(err?.message || err?.error_description || err?.code || String(err));
+        loadingEl.innerHTML = 'Could not connect to Supabase Admin.<br><span class="normal-case tracking-normal text-[11px] text-red-600 block mt-2 break-words">' + msg + '</span>';
       }
     }
 
@@ -2367,7 +2374,23 @@ Please confirm availability & delivery details.`;
     function closeAdmin() {
       document.getElementById('adminModal').classList.add('hidden');
       document.body.classList.remove('overflow-hidden');
+      // Auto-lock Admin Panel on close so next tap always asks for email & password
+      if (supabaseClient) {
+        supabaseClient.auth.signOut().catch(() => {});
+      }
+      state.adminSessionUser = null;
+      document.getElementById('adminDashboardWrap').classList.add('hidden');
+      document.getElementById('adminLogoutBtn').classList.add('hidden');
+      document.getElementById('adminAuthGate').classList.remove('hidden');
     }
+
+    // Clear any in-memory session when leaving or reloading the site
+    window.addEventListener('pagehide', () => {
+      if (supabaseClient && state.adminSessionUser) {
+        supabaseClient.auth.signOut().catch(() => {});
+        state.adminSessionUser = null;
+      }
+    });
 
     function switchAdminTab(tab) {
       document.querySelectorAll('.admin-tab').forEach(btn => {
@@ -2896,6 +2919,13 @@ Please confirm availability & delivery details.`;
         closeAdmin();
       }
     });
+
+    // Clear any previously saved Supabase auth token so login is always required
+    try {
+      Object.keys(localStorage).forEach(k => {
+        if (k.startsWith('sb-') && k.includes('-auth-token')) localStorage.removeItem(k);
+      });
+    } catch {}
 
     /* Initial Boot */
     applySettingsUI();
